@@ -54,6 +54,24 @@ jobs:
           path: test-results
           destination: test-results
 
+  # `terraform test` needs a newer Terraform than the 1.5.0 the other jobs use.
+  terraform-test:
+    docker:
+      - image: cimg/base:stable
+
+    steps:
+      - checkout
+
+      - terraform/install:
+          terraform_version: "1.17.0"
+
+      - run:
+          name: Run Terraform Tests
+          command: |
+            for tests in modules/*/tests; do
+              (cd "${tests%/tests}" && terraform init -backend=false -input=false && terraform test) || exit 1
+            done
+
   # Validate all module examples
   validate-examples:
     docker:
@@ -104,6 +122,13 @@ workflows:
             tags:
               ignore: /.*/
       
+      - terraform-test:
+          filters:
+            branches:
+              ignore: none  # Run on all branches
+            tags:
+              ignore: /.*/
+
       - validate-examples:
           requires:
             - test
@@ -116,6 +141,7 @@ workflows:
       - promote:
           requires:
             - test
+            - terraform-test
           filters:
             branches:
               only: main
