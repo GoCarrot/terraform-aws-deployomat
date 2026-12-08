@@ -309,6 +309,8 @@ data "aws_iam_policy_document" "allow-deploy" {
     ]
 
     resources = [
+      "arn:aws:logs:*:*:log-group:/${var.organization_prefix}/server/&{aws:PrincipalTag/Environment}/service/&{aws:PrincipalTag/ServiceLogName}",
+      "arn:aws:logs:*:*:log-group:/${var.organization_prefix}/server/&{aws:PrincipalTag/Environment}/service/&{aws:PrincipalTag/ServiceLogName}/*",
       "arn:aws:logs:*:*:log-group:/${var.organization_prefix}/server/&{aws:PrincipalTag/Environment}/service/&{aws:PrincipalTag/ServiceLogName}:log-stream:",
       "arn:aws:logs:*:*:log-group:/${var.organization_prefix}/server/&{aws:PrincipalTag/Environment}/service/&{aws:PrincipalTag/ServiceLogName}/*:log-stream:",
     ]

@@ -168,8 +168,11 @@ resource "aws_cloudwatch_event_target" "notification-log" {
 # Read access for whoever reads the notifications: one action on one log group.
 data "aws_iam_policy_document" "reader-policy" {
   statement {
-    actions   = ["logs:FilterLogEvents"]
-    resources = ["${aws_cloudwatch_log_group.lambda.arn}:*"]
+    actions = ["logs:FilterLogEvents"]
+    resources = [
+      aws_cloudwatch_log_group.lambda.arn,
+      "${aws_cloudwatch_log_group.lambda.arn}:*"
+    ]
   }
 }
 
