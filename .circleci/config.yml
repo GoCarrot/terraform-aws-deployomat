@@ -18,7 +18,7 @@ jobs:
       
       # Install Terraform
       - terraform/install:
-          terraform_version: "1.5.0"
+          terraform_version: "1.17.0"
       
       # Terraform checks
       - run:
@@ -54,6 +54,23 @@ jobs:
           path: test-results
           destination: test-results
 
+  terraform-test:
+    docker:
+      - image: cimg/base:stable
+
+    steps:
+      - checkout
+
+      - terraform/install:
+          terraform_version: "1.17.0"
+
+      - run:
+          name: Run Terraform Tests
+          command: |
+            for tests in modules/*/tests; do
+              (cd "${tests%/tests}" && terraform init -backend=false -input=false && terraform test) || exit 1
+            done
+
   # Validate all module examples
   validate-examples:
     docker:
@@ -61,9 +78,9 @@ jobs:
     
     steps:
       - checkout
-      
+
       - terraform/install:
-          terraform_version: "1.5.0"
+          terraform_version: "1.17.0"
       
       - run:
           name: Validate Example Configurations
@@ -104,6 +121,13 @@ workflows:
             tags:
               ignore: /.*/
       
+      - terraform-test:
+          filters:
+            branches:
+              ignore: none  # Run on all branches
+            tags:
+              ignore: /.*/
+
       - validate-examples:
           requires:
             - test
@@ -116,6 +140,7 @@ workflows:
       - promote:
           requires:
             - test
+            - terraform-test
           filters:
             branches:
               only: main

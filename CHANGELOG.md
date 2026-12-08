@@ -2,6 +2,7 @@
 
 BUG FIXES:
 
+* `deploy_access_role` and the `notification_log` reader policy now also grant `logs:FilterLogEvents` on log group ARNs with no `:*` or `:log-stream:` suffix. An AWS Health notice says that from 2027-04-26 group-level actions need that form. Upgrade before then, or expect those log reads to be denied.
 * A deploy aborted by a manual cancel says "Deploy was cancelled." instead of "Deploy was cancelled due to a superseding deploy.". The superseding wording stays for a deploy a newer deploy's cancel superseded.
 * The `Error` on an aborted deploy's Step Functions output is now a list, as it already was on deploy events. It was a plain string on the cancelled-deploy endings.
 

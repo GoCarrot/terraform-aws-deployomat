@@ -2,6 +2,7 @@
 *.tfplan
 modules/deployomat/build
 modules/slack_notifier/build
+modules/notification_log/build
 
 # RSpec test status persistence
 spec/examples.txt
