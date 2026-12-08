@@ -18,7 +18,7 @@ jobs:
       
       # Install Terraform
       - terraform/install:
-          terraform_version: "1.5.0"
+          terraform_version: "1.17.0"
       
       # Terraform checks
       - run:
@@ -54,7 +54,6 @@ jobs:
           path: test-results
           destination: test-results
 
-  # `terraform test` needs a newer Terraform than the 1.5.0 the other jobs use.
   terraform-test:
     docker:
       - image: cimg/base:stable
@@ -79,9 +78,9 @@ jobs:
     
     steps:
       - checkout
-      
+
       - terraform/install:
-          terraform_version: "1.5.0"
+          terraform_version: "1.17.0"
       
       - run:
           name: Validate Example Configurations
