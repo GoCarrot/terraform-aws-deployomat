@@ -206,6 +206,21 @@ RSpec.describe LambdaFunctions::Handler, '.deploy' do
       expect(modified[:actions].first.keys).to contain_exactly(:type, :order, :forward_config)
     end
 
+    it "gives the production rule the exemplar's conditions, through Coalesce" do
+      hosts = { host_header_config: { values: ['manage.example.com'] } }
+      paths = { path_pattern_config: { values: ['/unsubscribe*'] } }
+      expected = [{ field: 'host-header', **hosts }, { field: 'path-pattern', **paths }]
+      world.set_conditions(40_010, expected)
+
+      started
+      expect(world.calls(:modify_rule).first[:conditions]).to eq(expected)
+
+      loop_step('Rollout', rollout_event(started, step_size: 50))
+      step('Coalesce', 'TargetGroupArn' => new_tg_arn, 'RuleIds' => started[:RuleIds])
+
+      expect(world.calls(:modify_rule).last[:conditions]).to eq(expected)
+    end
+
     it 'keeps the stickiness config when it coalesces' do
       started
       step('Coalesce', 'TargetGroupArn' => new_tg_arn, 'RuleIds' => started[:RuleIds])

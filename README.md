@@ -282,7 +282,7 @@ resource "aws_autoscaling_group" "asg" {
 ```
 
 For a web service behind an Application Load Balancer, Deployomat additionally requires
-- An existing rule on all listeners with its priority offset by 40,000 from the desired rule priority. Deployomat will clone this rule and subtract 40,000 from its priority as part of the initial deploy. Deployomat will _NOT_ copy any modifications made to the rule after the initial deploy.
+- An existing rule on all listeners with its priority offset by 40,000 from the desired rule priority. Deployomat will clone this rule and subtract 40,000 from its priority as part of the initial deploy. Every later deploy copies the rule's conditions, and only its conditions, onto the live rule, replacing any made to the live rule by hand. The new conditions apply as the deploy starts, while the previous version still takes all traffic, and cancelling the deploy does not restore the old ones.
 - A target group associated with the template ASG
 - A list of Application Load Balancer listener arns published under `/${organization_prefix}/${environment}/${account_name}/config/${service_name}/listener_arns` in the account containing the meta_access_role module.
 

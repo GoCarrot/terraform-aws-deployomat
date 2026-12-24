@@ -736,6 +736,11 @@ module Deployomat
           [:initial, @client.create_rule(new_rule).rules.first]
         else
           new_rule = production_rule.to_h
+          conditions = exemplar_rule.to_h[:conditions]
+          if new_rule[:conditions] != conditions
+            puts "Replacing conditions on rule #{production_rule.rule_arn} with the exemplar's. Was #{new_rule[:conditions]}, now #{conditions}."
+          end
+          new_rule[:conditions] = conditions
           action = new_rule[:actions].find { |action| action.dig(:forward_config, :target_groups)&.any? { |tg_conf| tg_conf[:target_group_arn] == production_tg_arn } }
           action.delete(:target_group_arn)
 

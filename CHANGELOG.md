@@ -1,3 +1,13 @@
+## Unreleased
+
+UPGRADE NOTES:
+
+* A deploy now replaces each live listener rule's conditions with its exemplar rule's (the rule at priority + 40,000). Before upgrading, compare the two: a condition changed by hand on the live rule alone is overwritten on the next deploy.
+
+BUG FIXES:
+
+* A change to the exemplar rule's conditions reaches the live rule on the next deploy. Before, only the first deploy copied them. The new conditions apply as the deploy starts, while the previous version still takes all traffic, and cancelling the deploy does not restore the old ones.
+
 ## 0.5.3
 
 BUG FIXES:
