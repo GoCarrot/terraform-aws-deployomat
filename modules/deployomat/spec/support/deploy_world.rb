@@ -174,6 +174,11 @@ class DeployWorld
     self
   end
 
+  # Stands in for a terraform change to a rule's lb_conditions.
+  def set_conditions(priority, conditions)
+    rules.find { |r| r[:priority] == priority.to_s }[:conditions] = with_values(conditions)
+  end
+
   def stubs
     {
       dynamodb: dynamodb_stubs, autoscaling: autoscaling_stubs, elasticloadbalancingv2: elb_stubs,
@@ -477,7 +482,8 @@ class DeployWorld
   # `values` and under the type-specific config. Requests only accept one of the two.
   def with_values(conditions)
     conditions.map do |cond|
-      cond.merge(values: cond.dig(:host_header_config, :values))
+      config = cond[:host_header_config] || cond[:path_pattern_config]
+      cond.merge(values: config&.fetch(:values))
     end
   end
 

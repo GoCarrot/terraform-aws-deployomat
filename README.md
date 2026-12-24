@@ -282,9 +282,11 @@ resource "aws_autoscaling_group" "asg" {
 ```
 
 For a web service behind an Application Load Balancer, Deployomat additionally requires
-- An existing rule on all listeners with its priority offset by 40,000 from the desired rule priority. Deployomat will clone this rule and subtract 40,000 from its priority as part of the initial deploy. Deployomat will _NOT_ copy any modifications made to the rule after the initial deploy.
+- An existing rule on all listeners with its priority offset by 40,000 from the desired rule priority. Deployomat will clone this rule and subtract 40,000 from its priority as part of the initial deploy.
 - A target group associated with the template ASG
 - A list of Application Load Balancer listener arns published under `/${organization_prefix}/${environment}/${account_name}/config/${service_name}/listener_arns` in the account containing the meta_access_role module.
+
+The rule you create at the offset priority is the _exemplar rule_, and the rule Deployomat makes from it at the desired priority is the _live rule_. Every deploy after the initial one replaces the live rule's conditions with the exemplar rule's conditions, including any you changed by hand on the live rule. It copies no other modifications from the exemplar rule. The new conditions apply as the deploy starts, while the previous version still takes all traffic. A cancelled or rolled back deploy does not restore the old conditions. To go back, restore the old conditions on the exemplar rule and deploy again.
 
 You could make the following additions and changes to the prior example for a web service
 
@@ -397,7 +399,7 @@ Additional deploy options may be configured under a `DeployConfig` in the input.
 
 ### Cancelling Deploys
 
-A deploy may be cancelled by starting an execution of `cancel_sfn.arn`. The input is a JSON document containning AccountCanonicalSlug and ServiceName keys. For example, using the aws cli, `aws stepfunctions start-execution --state-machine-arn <CANCEL_SFN_ARN> --input '{"AccountCanonicalSlug":"workload-dev-0001", "ServiceName": "example"}'` A cancelled deploy will immediately direct all traffic to the previously deployed version of the service and tear down the in-progress deploy.
+A deploy may be cancelled by starting an execution of `cancel_sfn.arn`. The input is a JSON document containning AccountCanonicalSlug and ServiceName keys. For example, using the aws cli, `aws stepfunctions start-execution --state-machine-arn <CANCEL_SFN_ARN> --input '{"AccountCanonicalSlug":"workload-dev-0001", "ServiceName": "example"}'` A cancelled deploy will immediately direct all traffic to the previously deployed version of the service and tear down the in-progress deploy. It does not restore listener rule conditions that the deploy replaced.
 
 ### Undeploying
 
