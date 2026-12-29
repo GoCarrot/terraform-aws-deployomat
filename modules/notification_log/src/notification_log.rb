@@ -34,18 +34,18 @@ module NotificationLog
   def self.kind_for(event)
     sfn_arn = sfn_arn_for(event)
     case sfn_arn
-    when ENV.fetch('DEPLOY_SFN_ARN'), ENV['UNREPORTED_DEPLOY_SFN_ARN'] then 'deploy'
-    when ENV.fetch('UNDEPLOY_SFN_ARN'), ENV['UNREPORTED_UNDEPLOY_SFN_ARN'] then 'undeploy'
-    when ENV['CANCEL_SFN_ARN'], ENV['UNREPORTED_CANCEL_SFN_ARN'] then 'cancel'
+    when ENV.fetch('DEPLOY_SFN_ARN'), ENV['STATUS_ONLY_DEPLOY_SFN_ARN'] then 'deploy'
+    when ENV.fetch('UNDEPLOY_SFN_ARN'), ENV['STATUS_ONLY_UNDEPLOY_SFN_ARN'] then 'undeploy'
+    when ENV['CANCEL_SFN_ARN'], ENV['STATUS_ONLY_CANCEL_SFN_ARN'] then 'cancel'
     end
   end
 
   # True for machines that never send deployomat's own deploy events. Their RUNNING is the
   # only `started` there will be, so none of their runs count as already reported.
-  def self.unreported?(event)
-    unreported = %w[UNREPORTED_DEPLOY_SFN_ARN UNREPORTED_UNDEPLOY_SFN_ARN UNREPORTED_CANCEL_SFN_ARN]
+  def self.status_only?(event)
+    status_only = %w[STATUS_ONLY_DEPLOY_SFN_ARN STATUS_ONLY_UNDEPLOY_SFN_ARN STATUS_ONLY_CANCEL_SFN_ARN]
       .map { |name| ENV.fetch(name, '') }.reject(&:empty?)
-    unreported.include?(sfn_arn_for(event))
+    status_only.include?(sfn_arn_for(event))
   end
 
   def self.handler(event:, context:)
@@ -64,7 +64,7 @@ module NotificationLog
       return log(notification)
     end
 
-    if !unreported?(event) && NotificationEvent.reported_by_deployomat?(event)
+    if !status_only?(event) && NotificationEvent.reported_by_deployomat?(event)
       return 'Skipping notification: deployomat reported it.'
     end
 

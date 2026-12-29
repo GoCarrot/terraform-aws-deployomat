@@ -59,12 +59,12 @@ RSpec.describe NotificationLog do
 
   describe 'a machine that does not send its own deploy events' do
     around do |example|
-      ENV['UNREPORTED_DEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-deploy'
-      ENV['UNREPORTED_UNDEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-undeploy'
-      ENV['UNREPORTED_CANCEL_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-cancel'
+      ENV['STATUS_ONLY_DEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-deploy'
+      ENV['STATUS_ONLY_UNDEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-undeploy'
+      ENV['STATUS_ONLY_CANCEL_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-cancel'
       example.run
     ensure
-      %w[DEPLOY UNDEPLOY CANCEL].each { |kind| ENV.delete("UNREPORTED_#{kind}_SFN_ARN") }
+      %w[DEPLOY UNDEPLOY CANCEL].each { |kind| ENV.delete("STATUS_ONLY_#{kind}_SFN_ARN") }
     end
 
     it 'logs started from RUNNING, which a deployomat that reports itself would have sent' do

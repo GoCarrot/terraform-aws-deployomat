@@ -36,7 +36,7 @@ variable "undeploy_sfn" {
   description = "The undeploy step functions state machine."
 }
 
-variable "unreported_machines" {
+variable "status_only_machines" {
   type = object({
     deploy_sfn   = object({ arn = string, name = string })
     undeploy_sfn = object({ arn = string, name = string })
@@ -51,7 +51,7 @@ variable "update_event" {
     source      = string
     detail_type = string
   })
-  description = "The source and detail-type of the in-progress update events a deployomat in `unreported_machines` puts. Only matched when `unreported_machines` is set."
+  description = "The source and detail-type of the in-progress update events a deployomat in `status_only_machines` puts. Only matched when `status_only_machines` is set."
   default = {
     source      = "omat.deploy.update"
     detail_type = "Deployomat Update"

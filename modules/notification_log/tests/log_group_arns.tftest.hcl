@@ -55,11 +55,11 @@ run "reader_filters_on_the_log_group_arn" {
   }
 }
 
-run "rule_matches_unreported_machines" {
+run "rule_matches_status_only_machines" {
   command = plan
 
   variables {
-    unreported_machines = {
+    status_only_machines = {
       deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
       undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
     }
@@ -67,15 +67,15 @@ run "rule_matches_unreported_machines" {
 
   assert {
     condition     = contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).resources, { prefix = "arn:aws:states:us-east-1:123456789012:execution:ZkDeploy:" })
-    error_message = "The rule must match the unreported machines' executions."
+    error_message = "The rule must match the status-only machines' executions."
   }
 }
 
-run "rule_matches_update_events_only_with_unreported_machines" {
+run "rule_matches_update_events_only_with_status_only_machines" {
   command = plan
 
   variables {
-    unreported_machines = {
+    status_only_machines = {
       deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
       undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
     }
@@ -83,7 +83,7 @@ run "rule_matches_update_events_only_with_unreported_machines" {
 
   assert {
     condition     = contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).source, "omat.deploy.update")
-    error_message = "The rule must match update events when unreported machines are set."
+    error_message = "The rule must match update events when status-only machines are set."
   }
 }
 
@@ -92,6 +92,6 @@ run "rule_ignores_update_events_by_default" {
 
   assert {
     condition     = !contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).source, "omat.deploy.update")
-    error_message = "Without unreported machines the rule must not match update events."
+    error_message = "Without status-only machines the rule must not match update events."
   }
 }

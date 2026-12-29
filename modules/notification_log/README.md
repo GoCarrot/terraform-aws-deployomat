@@ -25,10 +25,10 @@ module "notification_log" {
 
 ## Machines that don't report themselves
 
-A deployomat older than 0.5 sends no deploy events, so its RUNNING status change is the only `started`, and its step lines arrive as `Deployomat Update` events (`update_event`), which are logged as `progress`. Pass its state machines as `unreported_machines` and this module logs them from status changes alone, in the same log group:
+A deployomat older than 0.5 sends no deploy events, so its RUNNING status change is the only `started`, and its step lines arrive as `Deployomat Update` events (`update_event`), which are logged as `progress`. Pass its state machines as `status_only_machines` and this module logs them from status changes alone, in the same log group:
 
 ```hcl
-  unreported_machines = {
+  status_only_machines = {
     deploy_sfn   = { arn = data.aws_ssm_parameter.zk_deploy.value, name = "ZkDeployomat-Deploy" }
     undeploy_sfn = { arn = data.aws_ssm_parameter.zk_undeploy.value, name = "ZkDeployomat-Undeploy" }
     cancel_sfn   = { arn = data.aws_ssm_parameter.zk_cancel.value, name = "ZkDeployomat-Cancel" }

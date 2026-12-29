@@ -28,7 +28,7 @@ terraform {
 locals {
   machine_arns = compact(concat(
     [var.deploy_sfn.arn, var.undeploy_sfn.arn, try(var.cancel_sfn.arn, null)],
-    var.unreported_machines == null ? [] : [var.unreported_machines.deploy_sfn.arn, var.unreported_machines.undeploy_sfn.arn, try(var.unreported_machines.cancel_sfn.arn, null)]
+    var.status_only_machines == null ? [] : [var.status_only_machines.deploy_sfn.arn, var.status_only_machines.undeploy_sfn.arn, try(var.status_only_machines.cancel_sfn.arn, null)]
   ))
   lambda_name  = var.lambda_name
   log_group    = "/aws/lambda/${local.lambda_name}"
@@ -131,11 +131,11 @@ resource "aws_lambda_function" "notification-log" {
       UNDEPLOY_SFN_ARN    = var.undeploy_sfn.arn
       DEPLOY_EVENT_SOURCE = var.deploy_event.source
 
-      UPDATE_EVENT_SOURCE = var.unreported_machines == null ? "" : var.update_event.source
+      UPDATE_EVENT_SOURCE = var.status_only_machines == null ? "" : var.update_event.source
 
-      UNREPORTED_DEPLOY_SFN_ARN   = try(var.unreported_machines.deploy_sfn.arn, "")
-      UNREPORTED_CANCEL_SFN_ARN   = try(var.unreported_machines.cancel_sfn.arn, "")
-      UNREPORTED_UNDEPLOY_SFN_ARN = try(var.unreported_machines.undeploy_sfn.arn, "")
+      STATUS_ONLY_DEPLOY_SFN_ARN   = try(var.status_only_machines.deploy_sfn.arn, "")
+      STATUS_ONLY_CANCEL_SFN_ARN   = try(var.status_only_machines.cancel_sfn.arn, "")
+      STATUS_ONLY_UNDEPLOY_SFN_ARN = try(var.status_only_machines.undeploy_sfn.arn, "")
     }
   }
 
@@ -151,11 +151,11 @@ resource "aws_lambda_function" "notification-log" {
 # Deployomat's deploy events carry the execution ARN in resources too, so one pattern covers both.
 resource "aws_cloudwatch_event_rule" "deploy-run" {
   name        = "${var.deploy_sfn.name}NotificationLog"
-  description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, and in-progress updates from unreported machines, to log them as deploy notifications"
+  description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, and in-progress updates from status-only machines, to log them as deploy notifications"
 
   event_pattern = jsonencode({
-    source      = concat(["aws.states", var.deploy_event.source], var.unreported_machines == null ? [] : [var.update_event.source]),
-    detail-type = concat(["Step Functions Execution Status Change", var.deploy_event.detail_type], var.unreported_machines == null ? [] : [var.update_event.detail_type]),
+    source      = concat(["aws.states", var.deploy_event.source], var.status_only_machines == null ? [] : [var.update_event.source]),
+    detail-type = concat(["Step Functions Execution Status Change", var.deploy_event.detail_type], var.status_only_machines == null ? [] : [var.update_event.detail_type]),
     resources   = [for arn in local.machine_arns : { prefix = "${replace(arn, ":stateMachine:", ":execution:")}:" }]
   })
 
