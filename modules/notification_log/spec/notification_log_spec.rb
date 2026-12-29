@@ -57,6 +57,33 @@ RSpec.describe NotificationLog do
     expect(kinds).to eq(%w[deploy undeploy cancel])
   end
 
+  describe 'a machine that does not send its own deploy events' do
+    around do |example|
+      ENV['UNREPORTED_DEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-deploy'
+      ENV['UNREPORTED_UNDEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-undeploy'
+      ENV['UNREPORTED_CANCEL_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-cancel'
+      example.run
+    ensure
+      %w[DEPLOY UNDEPLOY CANCEL].each { |kind| ENV.delete("UNREPORTED_#{kind}_SFN_ARN") }
+    end
+
+    it 'logs started from RUNNING, which a deployomat that reports itself would have sent' do
+      note = JSON.parse(logged(event_for('zk-deploy', input: input.merge('ServiceName' => 'thezoo'))).first)
+      expect(note).to include('kind' => 'deploy', 'phase' => 'started', 'service' => 'thezoo')
+    end
+
+    it 'still skips RUNNING on the machines that report themselves' do
+      out, result = logged(event_for('deploy'))
+      expect(out).to be_empty
+      expect(result).to eq('Skipping notification: deployomat reported it.')
+    end
+
+    it 'tells its three machines apart' do
+      kinds = %w[zk-deploy zk-undeploy zk-cancel].map { |m| JSON.parse(logged(event_for(m)).first)['kind'] }
+      expect(kinds).to eq(%w[deploy undeploy cancel])
+    end
+  end
+
   describe "deployomat's own deploy events" do
     it 'are written as they arrive, tags and all' do
       event = deploy_event

@@ -36,6 +36,16 @@ variable "undeploy_sfn" {
   description = "The undeploy step functions state machine."
 }
 
+variable "unreported_machines" {
+  type = object({
+    deploy_sfn   = object({ arn = string, name = string })
+    undeploy_sfn = object({ arn = string, name = string })
+    cancel_sfn   = optional(object({ arn = string, name = string }))
+  })
+  description = "State machines from a deployomat that does not send its own deploy events (an older fork, such as ZkDeployomat). Their runs are logged from execution status changes alone, RUNNING included, because nothing else reports their `started`."
+  default     = null
+}
+
 variable "deploy_event" {
   type = object({
     source      = string

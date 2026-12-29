@@ -1,3 +1,9 @@
+## 0.5.5
+
+FEATURES:
+
+* `notification_log` takes `unreported_machines`: the state machines of a deployomat that sends no deploy events of its own (ZkDeployomat). Their runs are logged from execution status changes, RUNNING included, so the feed gets their `started`. Without it a second machine set would lose that line, because RUNNING is otherwise assumed to be reported already. One log group then serves both deployomats. Changing it updates the rule's patterns and the lambda's environment; nothing is replaced.
+
 ## 0.5.4
 
 UPGRADE NOTES:
