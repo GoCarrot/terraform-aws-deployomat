@@ -47,6 +47,20 @@ module NotificationEvent
     'fail' => 'failed'
   }.freeze
 
+  # The fields every notification has from a Step Functions-shaped event and its parsed input.
+  def self.base(event, kind, detail, input)
+    {
+      'schema' => SCHEMA,
+      'time' => event['time'] || Time.now.utc.iso8601,
+      'kind' => kind,
+      'service' => input['ServiceName'] || 'unknown',
+      'account' => input['AccountCanonicalSlug'] || 'unknown',
+      'execution' => detail['name'],
+      'execution_arn' => detail['executionArn'],
+      'skip_notifications' => input.dig('DeployConfig', 'SkipNotifications') == true
+    }
+  end
+
   # Returns the notification Hash, or nil for an event that should not notify: a nested
   # cancel (its parent reports, so one failed deploy is one finish line) or a status this
   # rule never matches.
@@ -58,20 +72,9 @@ module NotificationEvent
     phase, errors = phase_and_errors(detail)
     return nil if phase.nil?
 
-    {
-      'schema' => SCHEMA,
-      'event_id' => event['id'],
-      'time' => event['time'] || Time.now.utc.iso8601,
-      'kind' => kind,
-      'phase' => phase,
-      'service' => input['ServiceName'] || 'unknown',
-      'account' => input['AccountCanonicalSlug'] || 'unknown',
-      'ami' => input['AmiId'],
-      'execution' => detail['name'],
-      'execution_arn' => detail['executionArn'],
-      'errors' => errors,
-      'skip_notifications' => input.dig('DeployConfig', 'SkipNotifications') == true
-    }
+    base(event, kind, detail, input).merge(
+      'event_id' => event['id'], 'phase' => phase, 'ami' => input['AmiId'], 'errors' => errors
+    )
   end
 
   # An in-progress update from a deployomat that sends no deploy events of its own (the
@@ -85,24 +88,10 @@ module NotificationEvent
     progress = Array(detail['updates']).join("\n")
     return nil if progress.empty?
 
-    execution = detail['name']
-    {
-      'schema' => SCHEMA,
-      'event_id' => "#{execution}/progress/#{Digest::SHA256.hexdigest(JSON.generate(progress))[0, 8]}",
-      'time' => event['time'] || Time.now.utc.iso8601,
-      'kind' => kind,
-      'phase' => 'progress',
-      'service' => input['ServiceName'] || 'unknown',
-      'account' => input['AccountCanonicalSlug'] || 'unknown',
-      'ami' => nil,
-      'execution' => execution,
-      'execution_arn' => detail['executionArn'],
-      'errors' => [],
-      'skip_notifications' => input.dig('DeployConfig', 'SkipNotifications') == true,
-      'step' => nil,
-      'status' => nil,
-      'progress' => progress
-    }
+    base(event, kind, detail, input).merge(
+      'event_id' => "#{detail['name']}/progress/#{Digest::SHA256.hexdigest(JSON.generate(progress))[0, 8]}",
+      'phase' => 'progress', 'ami' => nil, 'errors' => [], 'step' => nil, 'status' => nil, 'progress' => progress
+    )
   end
 
   # True when deployomat already reported this run itself (see its README, "Deploy events").

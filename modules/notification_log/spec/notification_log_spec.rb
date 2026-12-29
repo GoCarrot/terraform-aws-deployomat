@@ -105,7 +105,9 @@ RSpec.describe NotificationLog do
       end
 
       it 'gives different lines different event ids, and the same line the same one' do
-        ids = [['a'], ['b'], ['a']].map { |lines| JSON.parse(logged(update_for('zk-deploy', updates: lines)).first)['event_id'] }
+        ids = [['a'], ['b'], ['a']].map do |lines|
+          JSON.parse(logged(update_for('zk-deploy', updates: lines)).first)['event_id']
+        end
         expect([ids[0] == ids[2], ids[0] == ids[1]]).to eq([true, false])
       end
 

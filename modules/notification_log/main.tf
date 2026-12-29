@@ -151,7 +151,7 @@ resource "aws_lambda_function" "notification-log" {
 # Deployomat's deploy events carry the execution ARN in resources too, so one pattern covers both.
 resource "aws_cloudwatch_event_rule" "deploy-run" {
   name        = "${var.deploy_sfn.name}NotificationLog"
-  description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, to log them as deploy notifications"
+  description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, and in-progress updates from unreported machines, to log them as deploy notifications"
 
   event_pattern = jsonencode({
     source      = concat(["aws.states", var.deploy_event.source], var.unreported_machines == null ? [] : [var.update_event.source]),
