@@ -23,6 +23,18 @@ module "notification_log" {
 }
 ```
 
+## Machines that don't report themselves
+
+ZkDeployomat sends no deploy events, so its RUNNING status change is the only `started`, and its step lines arrive as `Deployomat Update` events (`update_event`), which are logged as `progress`. Pass its state machines as `status_only_machines` and this module logs them from status changes alone, in the same log group:
+
+```hcl
+  status_only_machines = {
+    deploy_sfn   = { arn = data.aws_ssm_parameter.zk_deploy.value, name = "ZkDeployomat-Deploy" }
+    undeploy_sfn = { arn = data.aws_ssm_parameter.zk_undeploy.value, name = "ZkDeployomat-Undeploy" }
+    cancel_sfn   = { arn = data.aws_ssm_parameter.zk_cancel.value, name = "ZkDeployomat-Cancel" }
+  }
+```
+
 ## Plan and apply in separate runs
 
 The Lambda zip is built by `archive_file` during plan, at `<module path>/build/notification_log.zip`. A saved plan doesn't build it again at apply. If your pipeline saves the plan and applies it in a later job (deployinator's CircleCI does), carry that file across too, the same way you carry `deployomat`'s `lambda.zip` and `slack_notifier`'s `slack_notify.zip`, or the apply can't find it.

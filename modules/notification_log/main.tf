@@ -26,6 +26,10 @@ terraform {
 }
 
 locals {
+  machine_arns = compact(concat(
+    [var.deploy_sfn.arn, var.undeploy_sfn.arn, try(var.cancel_sfn.arn, null)],
+    var.status_only_machines == null ? [] : [var.status_only_machines.deploy_sfn.arn, var.status_only_machines.undeploy_sfn.arn, try(var.status_only_machines.cancel_sfn.arn, null)]
+  ))
   lambda_name  = var.lambda_name
   log_group    = "/aws/lambda/${local.lambda_name}"
   logs_arn     = "arn:${data.aws_partition.current.partition}:logs:*:${data.aws_caller_identity.current.id}:log-group:${local.log_group}"
@@ -126,6 +130,12 @@ resource "aws_lambda_function" "notification-log" {
       CANCEL_SFN_ARN      = var.cancel_sfn != null ? var.cancel_sfn.arn : ""
       UNDEPLOY_SFN_ARN    = var.undeploy_sfn.arn
       DEPLOY_EVENT_SOURCE = var.deploy_event.source
+
+      UPDATE_EVENT_SOURCE = var.status_only_machines == null ? "" : var.update_event.source
+
+      STATUS_ONLY_DEPLOY_SFN_ARN   = try(var.status_only_machines.deploy_sfn.arn, "")
+      STATUS_ONLY_CANCEL_SFN_ARN   = try(var.status_only_machines.cancel_sfn.arn, "")
+      STATUS_ONLY_UNDEPLOY_SFN_ARN = try(var.status_only_machines.undeploy_sfn.arn, "")
     }
   }
 
@@ -141,12 +151,12 @@ resource "aws_lambda_function" "notification-log" {
 # Deployomat's deploy events carry the execution ARN in resources too, so one pattern covers both.
 resource "aws_cloudwatch_event_rule" "deploy-run" {
   name        = "${var.deploy_sfn.name}NotificationLog"
-  description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, to log them as deploy notifications"
+  description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, and in-progress updates from status-only machines, to log them as deploy notifications"
 
   event_pattern = jsonencode({
-    source      = ["aws.states", var.deploy_event.source],
-    detail-type = ["Step Functions Execution Status Change", var.deploy_event.detail_type],
-    resources   = [for arn in compact([var.deploy_sfn.arn, var.undeploy_sfn.arn, var.cancel_sfn != null ? var.cancel_sfn.arn : null]) : { prefix = "${replace(arn, ":stateMachine:", ":execution:")}:" }]
+    source      = concat(["aws.states", var.deploy_event.source], var.status_only_machines == null ? [] : [var.update_event.source]),
+    detail-type = concat(["Step Functions Execution Status Change", var.deploy_event.detail_type], var.status_only_machines == null ? [] : [var.update_event.detail_type]),
+    resources   = [for arn in local.machine_arns : { prefix = "${replace(arn, ":stateMachine:", ":execution:")}:" }]
   })
 
   tags = local.tags

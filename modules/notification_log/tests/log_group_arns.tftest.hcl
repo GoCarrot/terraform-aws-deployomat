@@ -54,3 +54,61 @@ run "reader_filters_on_the_log_group_arn" {
     error_message = "The reader needs the log group ARN beside the log stream ARN."
   }
 }
+
+run "rule_matches_status_only_machines" {
+  command = plan
+
+  variables {
+    status_only_machines = {
+      deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
+      undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
+    }
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).resources, { prefix = "arn:aws:states:us-east-1:123456789012:execution:ZkDeploy:" })
+    error_message = "The rule must match the status-only machines' executions."
+  }
+}
+
+run "rule_matches_update_events_only_with_status_only_machines" {
+  command = plan
+
+  variables {
+    status_only_machines = {
+      deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
+      undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
+    }
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).source, "omat.deploy.update")
+    error_message = "The rule must match update events when status-only machines are set."
+  }
+}
+
+run "rule_ignores_update_events_by_default" {
+  command = plan
+
+  assert {
+    condition     = !contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).source, "omat.deploy.update")
+    error_message = "Without status-only machines the rule must not match update events."
+  }
+}
+
+run "lambda_env_names_match_the_handler" {
+  command = plan
+
+  variables {
+    status_only_machines = {
+      deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
+      undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
+    }
+  }
+
+  # src/notification_log.rb reads these names; the specs set ENV themselves, so only this checks the wiring.
+  assert {
+    condition     = aws_lambda_function.notification-log.environment[0].variables["STATUS_ONLY_DEPLOY_SFN_ARN"] == "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy"
+    error_message = "The lambda's STATUS_ONLY_DEPLOY_SFN_ARN must carry the deploy ARN, under the name the handler reads."
+  }
+}

@@ -57,6 +57,72 @@ RSpec.describe NotificationLog do
     expect(kinds).to eq(%w[deploy undeploy cancel])
   end
 
+  describe 'a machine that does not send its own deploy events' do
+    around do |example|
+      ENV['STATUS_ONLY_DEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-deploy'
+      ENV['STATUS_ONLY_UNDEPLOY_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-undeploy'
+      ENV['STATUS_ONLY_CANCEL_SFN_ARN'] = 'arn:aws:states:us-east-1:123456789012:stateMachine:zk-cancel'
+      example.run
+    ensure
+      %w[DEPLOY UNDEPLOY CANCEL].each { |kind| ENV.delete("STATUS_ONLY_#{kind}_SFN_ARN") }
+    end
+
+    it 'logs started from RUNNING, which a deployomat that reports itself would have sent' do
+      note = JSON.parse(logged(event_for('zk-deploy', input: input.merge('ServiceName' => 'thezoo'))).first)
+      expect(note).to include('kind' => 'deploy', 'phase' => 'started', 'service' => 'thezoo')
+    end
+
+    it 'still skips RUNNING on the machines that report themselves' do
+      out, result = logged(event_for('deploy'))
+      expect(out).to be_empty
+      expect(result).to eq('Skipping notification: deployomat reported it.')
+    end
+
+    describe 'in-progress updates' do
+      def update_for(machine, updates: ['Waiting for the new node to join'], input: self.input)
+        arn = "arn:aws:states:us-east-1:123456789012:execution:#{machine}:run-123"
+        {
+          'id' => 'evt-3', 'time' => '2026-11-16T22:01:00Z', 'source' => 'omat.deploy.update',
+          'detail-type' => 'Deployomat Update', 'resources' => [arn],
+          'detail' => { 'status' => 'UPDATE', 'updates' => updates, 'input' => input.to_json,
+                        'executionArn' => arn, 'name' => 'run-123' }
+        }
+      end
+
+      around do |example|
+        ENV['UPDATE_EVENT_SOURCE'] = 'omat.deploy.update'
+        example.run
+      ensure
+        ENV.delete('UPDATE_EVENT_SOURCE')
+      end
+
+      it 'logs a progress notification carrying the update lines' do
+        out, result = logged(update_for('zk-deploy', updates: ['Draining node 1', 'Draining node 2'],
+                                                     input: input.merge('ServiceName' => 'thezoo')))
+        expect(JSON.parse(out)).to include('kind' => 'deploy', 'phase' => 'progress', 'service' => 'thezoo',
+                                           'progress' => "Draining node 1\nDraining node 2", 'ami' => nil)
+        expect(result).to eq('Logged progress for thezoo')
+      end
+
+      it 'gives different lines different event ids, and the same line the same one' do
+        ids = [['a'], ['b'], ['a']].map do |lines|
+          JSON.parse(logged(update_for('zk-deploy', updates: lines)).first)['event_id']
+        end
+        expect([ids[0] == ids[2], ids[0] == ids[1]]).to eq([true, false])
+      end
+
+      it 'skips an update from a nested execution' do
+        nested = input.merge(NotificationEvent::PARENT_KEY => 'parent')
+        expect(logged(update_for('zk-cancel', input: nested))).to eq(['', 'Skipping notification.'])
+      end
+    end
+
+    it 'tells its three machines apart' do
+      kinds = %w[zk-deploy zk-undeploy zk-cancel].map { |m| JSON.parse(logged(event_for(m)).first)['kind'] }
+      expect(kinds).to eq(%w[deploy undeploy cancel])
+    end
+  end
+
   describe "deployomat's own deploy events" do
     it 'are written as they arrive, tags and all' do
       event = deploy_event

@@ -25,15 +25,27 @@ require_relative 'notification_event'
 # are written as they are. Step Functions execution status changes are turned into one,
 # unless deployomat already reported that run.
 module NotificationLog
+  def self.sfn_arn_for(event)
+    execution_arn = event.dig('resources', 0)
+    execution_arn.gsub(':execution:', ':stateMachine:').match(/\A(.*):[^:]*\z/)[1]
+  end
+
   # Which of the three state machines the execution belongs to.
   def self.kind_for(event)
-    execution_arn = event.dig('resources', 0)
-    sfn_arn = execution_arn.gsub(':execution:', ':stateMachine:').match(/\A(.*):[^:]*\z/)[1]
+    sfn_arn = sfn_arn_for(event)
     case sfn_arn
-    when ENV.fetch('DEPLOY_SFN_ARN') then 'deploy'
-    when ENV.fetch('UNDEPLOY_SFN_ARN') then 'undeploy'
-    when ENV['CANCEL_SFN_ARN'] then 'cancel'
+    when ENV.fetch('DEPLOY_SFN_ARN'), ENV['STATUS_ONLY_DEPLOY_SFN_ARN'] then 'deploy'
+    when ENV.fetch('UNDEPLOY_SFN_ARN'), ENV['STATUS_ONLY_UNDEPLOY_SFN_ARN'] then 'undeploy'
+    when ENV['CANCEL_SFN_ARN'], ENV['STATUS_ONLY_CANCEL_SFN_ARN'] then 'cancel'
     end
+  end
+
+  # True for machines that never send deployomat's own deploy events. Their RUNNING is the
+  # only `started` there will be, so none of their runs count as already reported.
+  def self.status_only?(event)
+    status_only = %w[STATUS_ONLY_DEPLOY_SFN_ARN STATUS_ONLY_UNDEPLOY_SFN_ARN STATUS_ONLY_CANCEL_SFN_ARN]
+      .map { |name| ENV.fetch(name, '') }.reject(&:empty?)
+    status_only.include?(sfn_arn_for(event))
   end
 
   def self.handler(event:, context:)
@@ -45,7 +57,16 @@ module NotificationLog
       return "Unknown state machine trigger #{event.dig('resources', 0)}"
     end
 
-    return 'Skipping notification: deployomat reported it.' if NotificationEvent.reported_by_deployomat?(event)
+    if event['source'] == ENV['UPDATE_EVENT_SOURCE']
+      notification = NotificationEvent.build_update(event, kind)
+      return 'Skipping notification.' if notification.nil?
+
+      return log(notification)
+    end
+
+    if !status_only?(event) && NotificationEvent.reported_by_deployomat?(event)
+      return 'Skipping notification: deployomat reported it.'
+    end
 
     notification = NotificationEvent.build(event, kind)
     return 'Skipping notification.' if notification.nil?
