@@ -70,3 +70,28 @@ run "rule_matches_unreported_machines" {
     error_message = "The rule must match the unreported machines' executions."
   }
 }
+
+run "rule_matches_update_events_only_with_unreported_machines" {
+  command = plan
+
+  variables {
+    unreported_machines = {
+      deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
+      undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
+    }
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).source, "omat.deploy.update")
+    error_message = "The rule must match update events when unreported machines are set."
+  }
+}
+
+run "rule_ignores_update_events_by_default" {
+  command = plan
+
+  assert {
+    condition     = !contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).source, "omat.deploy.update")
+    error_message = "Without unreported machines the rule must not match update events."
+  }
+}

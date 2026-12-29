@@ -46,6 +46,18 @@ variable "unreported_machines" {
   default     = null
 }
 
+variable "update_event" {
+  type = object({
+    source      = string
+    detail_type = string
+  })
+  description = "The source and detail-type of the in-progress update events a deployomat in `unreported_machines` puts. Only matched when `unreported_machines` is set."
+  default = {
+    source      = "omat.deploy.update"
+    detail_type = "Deployomat Update"
+  }
+}
+
 variable "deploy_event" {
   type = object({
     source      = string

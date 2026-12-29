@@ -2,7 +2,7 @@
 
 FEATURES:
 
-* `notification_log` takes `unreported_machines`, the state machines of a deployomat that sends no deploy events of its own (ZkDeployomat). Their runs are logged from status changes, `started` included.
+* `notification_log` takes `unreported_machines`, the state machines of a deployomat that sends no deploy events of its own (ZkDeployomat). Their runs are logged from status changes, `started` and each step's update line included (`update_event`).
 
 ## 0.5.4
 

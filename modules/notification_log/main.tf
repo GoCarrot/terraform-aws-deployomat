@@ -131,6 +131,8 @@ resource "aws_lambda_function" "notification-log" {
       UNDEPLOY_SFN_ARN    = var.undeploy_sfn.arn
       DEPLOY_EVENT_SOURCE = var.deploy_event.source
 
+      UPDATE_EVENT_SOURCE = var.unreported_machines == null ? "" : var.update_event.source
+
       UNREPORTED_DEPLOY_SFN_ARN   = try(var.unreported_machines.deploy_sfn.arn, "")
       UNREPORTED_CANCEL_SFN_ARN   = try(var.unreported_machines.cancel_sfn.arn, "")
       UNREPORTED_UNDEPLOY_SFN_ARN = try(var.unreported_machines.undeploy_sfn.arn, "")
@@ -152,8 +154,8 @@ resource "aws_cloudwatch_event_rule" "deploy-run" {
   description = "Matches deployomat's deploy events and all execution state changes on the deploy, undeploy and cancel state machines, to log them as deploy notifications"
 
   event_pattern = jsonencode({
-    source      = ["aws.states", var.deploy_event.source],
-    detail-type = ["Step Functions Execution Status Change", var.deploy_event.detail_type],
+    source      = concat(["aws.states", var.deploy_event.source], var.unreported_machines == null ? [] : [var.update_event.source]),
+    detail-type = concat(["Step Functions Execution Status Change", var.deploy_event.detail_type], var.unreported_machines == null ? [] : [var.update_event.detail_type]),
     resources   = [for arn in local.machine_arns : { prefix = "${replace(arn, ":stateMachine:", ":execution:")}:" }]
   })
 

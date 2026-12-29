@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+require 'digest'
 require 'json'
 require 'time'
 
@@ -70,6 +71,37 @@ module NotificationEvent
       'execution_arn' => detail['executionArn'],
       'errors' => errors,
       'skip_notifications' => input.dig('DeployConfig', 'SkipNotifications') == true
+    }
+  end
+
+  # An in-progress update from a deployomat that sends no deploy events of its own (the
+  # `omat.deploy.update` events ZkDeployomat puts): one `progress` notification, the update's
+  # lines as the progress text. Same shape as deployomat's own progress events, minus the AMI.
+  def self.build_update(event, kind)
+    detail = event.fetch('detail')
+    input = parse(detail['input'])
+    return nil if input.key?(PARENT_KEY)
+
+    progress = Array(detail['updates']).join("\n")
+    return nil if progress.empty?
+
+    execution = detail['name']
+    {
+      'schema' => SCHEMA,
+      'event_id' => "#{execution}/progress/#{Digest::SHA256.hexdigest(JSON.generate(progress))[0, 8]}",
+      'time' => event['time'] || Time.now.utc.iso8601,
+      'kind' => kind,
+      'phase' => 'progress',
+      'service' => input['ServiceName'] || 'unknown',
+      'account' => input['AccountCanonicalSlug'] || 'unknown',
+      'ami' => nil,
+      'execution' => execution,
+      'execution_arn' => detail['executionArn'],
+      'errors' => [],
+      'skip_notifications' => input.dig('DeployConfig', 'SkipNotifications') == true,
+      'step' => nil,
+      'status' => nil,
+      'progress' => progress
     }
   end
 

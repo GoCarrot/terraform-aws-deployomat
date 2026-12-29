@@ -78,6 +78,43 @@ RSpec.describe NotificationLog do
       expect(result).to eq('Skipping notification: deployomat reported it.')
     end
 
+    describe 'in-progress updates' do
+      def update_for(machine, updates: ['Waiting for the new node to join'], input: self.input)
+        arn = "arn:aws:states:us-east-1:123456789012:execution:#{machine}:run-123"
+        {
+          'id' => 'evt-3', 'time' => '2026-11-16T22:01:00Z', 'source' => 'omat.deploy.update',
+          'detail-type' => 'Deployomat Update', 'resources' => [arn],
+          'detail' => { 'status' => 'UPDATE', 'updates' => updates, 'input' => input.to_json,
+                        'executionArn' => arn, 'name' => 'run-123' }
+        }
+      end
+
+      around do |example|
+        ENV['UPDATE_EVENT_SOURCE'] = 'omat.deploy.update'
+        example.run
+      ensure
+        ENV.delete('UPDATE_EVENT_SOURCE')
+      end
+
+      it 'logs a progress notification carrying the update lines' do
+        out, result = logged(update_for('zk-deploy', updates: ['Draining node 1', 'Draining node 2'],
+                                                     input: input.merge('ServiceName' => 'thezoo')))
+        expect(JSON.parse(out)).to include('kind' => 'deploy', 'phase' => 'progress', 'service' => 'thezoo',
+                                           'progress' => "Draining node 1\nDraining node 2", 'ami' => nil)
+        expect(result).to eq('Logged progress for thezoo')
+      end
+
+      it 'gives different lines different event ids, and the same line the same one' do
+        ids = [['a'], ['b'], ['a']].map { |lines| JSON.parse(logged(update_for('zk-deploy', updates: lines)).first)['event_id'] }
+        expect([ids[0] == ids[2], ids[0] == ids[1]]).to eq([true, false])
+      end
+
+      it 'skips an update from a nested execution' do
+        nested = input.merge(NotificationEvent::PARENT_KEY => 'parent')
+        expect(logged(update_for('zk-cancel', input: nested))).to eq(['', 'Skipping notification.'])
+      end
+    end
+
     it 'tells its three machines apart' do
       kinds = %w[zk-deploy zk-undeploy zk-cancel].map { |m| JSON.parse(logged(event_for(m)).first)['kind'] }
       expect(kinds).to eq(%w[deploy undeploy cancel])

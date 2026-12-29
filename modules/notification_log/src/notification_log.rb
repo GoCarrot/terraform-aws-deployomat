@@ -57,6 +57,13 @@ module NotificationLog
       return "Unknown state machine trigger #{event.dig('resources', 0)}"
     end
 
+    if event['source'] == ENV['UPDATE_EVENT_SOURCE']
+      notification = NotificationEvent.build_update(event, kind)
+      return 'Skipping notification.' if notification.nil?
+
+      return log(notification)
+    end
+
     if !unreported?(event) && NotificationEvent.reported_by_deployomat?(event)
       return 'Skipping notification: deployomat reported it.'
     end
