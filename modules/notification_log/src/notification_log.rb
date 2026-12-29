@@ -40,12 +40,12 @@ module NotificationLog
     end
   end
 
-  # Machines that never send deployomat's own deploy events. Their RUNNING is the only
-  # `started` there will be, so none of their runs count as already reported.
-  def self.self_reporting?(event)
+  # True for machines that never send deployomat's own deploy events. Their RUNNING is the
+  # only `started` there will be, so none of their runs count as already reported.
+  def self.unreported?(event)
     unreported = %w[UNREPORTED_DEPLOY_SFN_ARN UNREPORTED_UNDEPLOY_SFN_ARN UNREPORTED_CANCEL_SFN_ARN]
       .map { |name| ENV.fetch(name, '') }.reject(&:empty?)
-    !unreported.include?(sfn_arn_for(event))
+    unreported.include?(sfn_arn_for(event))
   end
 
   def self.handler(event:, context:)
@@ -57,7 +57,7 @@ module NotificationLog
       return "Unknown state machine trigger #{event.dig('resources', 0)}"
     end
 
-    if self_reporting?(event) && NotificationEvent.reported_by_deployomat?(event)
+    if !unreported?(event) && NotificationEvent.reported_by_deployomat?(event)
       return 'Skipping notification: deployomat reported it.'
     end
 

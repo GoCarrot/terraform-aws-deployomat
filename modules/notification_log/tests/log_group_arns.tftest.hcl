@@ -54,3 +54,19 @@ run "reader_filters_on_the_log_group_arn" {
     error_message = "The reader needs the log group ARN beside the log stream ARN."
   }
 }
+
+run "rule_matches_unreported_machines" {
+  command = plan
+
+  variables {
+    unreported_machines = {
+      deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
+      undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
+    }
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_cloudwatch_event_rule.deploy-run.event_pattern).resources, { prefix = "arn:aws:states:us-east-1:123456789012:execution:ZkDeploy:" })
+    error_message = "The rule must match the unreported machines' executions."
+  }
+}
