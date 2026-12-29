@@ -95,3 +95,20 @@ run "rule_ignores_update_events_by_default" {
     error_message = "Without status-only machines the rule must not match update events."
   }
 }
+
+run "lambda_env_names_match_the_handler" {
+  command = plan
+
+  variables {
+    status_only_machines = {
+      deploy_sfn   = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy", name = "ZkDeploy" }
+      undeploy_sfn = { arn = "arn:aws:states:us-east-1:123456789012:stateMachine:ZkUndeploy", name = "ZkUndeploy" }
+    }
+  }
+
+  # src/notification_log.rb reads these names; the specs set ENV themselves, so only this checks the wiring.
+  assert {
+    condition     = aws_lambda_function.notification-log.environment[0].variables["STATUS_ONLY_DEPLOY_SFN_ARN"] == "arn:aws:states:us-east-1:123456789012:stateMachine:ZkDeploy"
+    error_message = "The lambda's STATUS_ONLY_DEPLOY_SFN_ARN must carry the deploy ARN, under the name the handler reads."
+  }
+}
