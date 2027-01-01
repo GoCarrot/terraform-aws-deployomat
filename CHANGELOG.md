@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.6
 
 BUG FIXES:
 
