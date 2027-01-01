@@ -270,7 +270,7 @@ class DeployWorld
       end,
       describe_policies: lambda do |ctx|
         record(ctx)
-        { scaling_policies: @policies ? [scaling_policy(ctx.params[:auto_scaling_group_name])] : [] }
+        { scaling_policies: scaling_policies(ctx.params[:auto_scaling_group_name]) }
       end,
       create_auto_scaling_group: ->(ctx) { create_asg(ctx) },
       update_auto_scaling_group: lambda do |ctx|
@@ -451,6 +451,41 @@ class DeployWorld
       notification_target_arn: 'arn:aws:sqs:us-east-1:111111111111:drain',
       role_arn: 'arn:aws:iam::111111111111:role/drain'
     }
+  end
+
+  # policies: true gives the predefined-metric policy; :customized gives two target-tracking policies
+  # on customized metrics that name the ASG, as C-3604's do: one simple, one metric math.
+  def scaling_policies(asg_name)
+    return [] unless @policies
+    return [scaling_policy(asg_name)] unless @policies == :customized
+
+    [customized_policy(asg_name, 'simple', simple_metric(asg_name)), customized_policy(asg_name, 'math', math_metric(asg_name))]
+  end
+
+  def customized_policy(asg_name, policy_name, spec)
+    scaling_policy(asg_name).merge(
+      policy_name: policy_name,
+      target_tracking_configuration: { customized_metric_specification: spec, target_value: 50.0 }
+    )
+  end
+
+  def asg_dimension(asg_name) = { name: 'AutoScalingGroupName', value: asg_name }
+
+  def simple_metric(asg_name)
+    { metric_name: 'HostsBusy', namespace: 'Teak', statistic: 'Average',
+      dimensions: [{ name: 'Fleet', value: 'notif' }, asg_dimension(asg_name)] }
+  end
+
+  def math_metric(asg_name)
+    { metrics: [
+      { id: 'sends', label: 'Upcoming sends', return_data: false,
+        metric_stat: { metric: { namespace: 'Carrot', metric_name: 'UpcomingSends',
+                                 dimensions: [{ name: 'Fleet', value: asg_name }] }, stat: 'Average' } },
+      { id: 'hosts', label: 'In service', return_data: false,
+        metric_stat: { metric: { namespace: 'AWS/AutoScaling', metric_name: 'GroupInServiceInstances',
+                                 dimensions: [asg_dimension(asg_name)] }, stat: 'Average' } },
+      { id: 'per_host', expression: 'sends / hosts', return_data: true }
+    ] }
   end
 
   def scaling_policy(asg_name)

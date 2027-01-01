@@ -90,6 +90,31 @@ RSpec.describe LambdaFunctions::Handler, '.deploy' do
       expect(policy).not_to include(:policy_arn, :alarms, :step_adjustments)
     end
 
+    context 'when the template policies are on customized metrics' do
+      let(:template_options) { { policies: :customized } }
+      let(:template_name) { "thezoo-template" }
+
+      def cloned(name) = world.calls(:put_scaling_policy).find { |call| call[:policy_name] == name }
+
+      it 'points the AutoScalingGroupName dimension of a simple metric at the new ASG' do
+        start
+
+        dimensions = cloned('simple')[:target_tracking_configuration][:customized_metric_specification][:dimensions]
+        expect(dimensions).to eq([{ name: 'Fleet', value: 'notif' },
+                                  { name: 'AutoScalingGroupName', value: new_asg_name }])
+      end
+
+      it 'points the AutoScalingGroupName dimension inside metric math at the new ASG only' do
+        start
+
+        metrics = cloned('math')[:target_tracking_configuration][:customized_metric_specification][:metrics]
+        dims = metrics.filter_map { |metric| metric.dig(:metric_stat, :metric, :dimensions) }
+        expect(dims).to eq([[{ name: 'Fleet', value: template_name }],
+                            [{ name: 'AutoScalingGroupName', value: new_asg_name }]])
+        expect(metrics.last).to eq(id: 'per_host', expression: 'sends / hosts', return_data: true)
+      end
+    end
+
     it 'creates the rule at the exemplar priority minus the offset, pointing at the new target group' do
       started = start
 
