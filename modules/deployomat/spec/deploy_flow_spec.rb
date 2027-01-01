@@ -92,7 +92,7 @@ RSpec.describe LambdaFunctions::Handler, '.deploy' do
 
     context 'when the template policies are on customized metrics' do
       let(:template_options) { { policies: :customized } }
-      let(:template_name) { "thezoo-template" }
+      let(:template_name) { 'thezoo-template' }
 
       def cloned(name) = world.calls(:put_scaling_policy).find { |call| call[:policy_name] == name }
 

@@ -638,7 +638,24 @@ module Deployomat
         policy.delete(:step_adjustments) if policy[:policy_type] == 'TargetTrackingScaling'
 
         policy = policy.merge(auto_scaling_group_name: name)
+        retarget_metric_dimensions(policy, from: template_asg.auto_scaling_group_name, to: name)
         @client.put_scaling_policy(policy)
+      end
+    end
+
+    private
+
+    # A customized metric that names the template group in its AutoScalingGroupName dimension would have the clone
+    # scale on the template's numbers. Covers the simple form and metric math; other dimensions are left alone.
+    def retarget_metric_dimensions(policy, from:, to:)
+      spec = policy.dig(:target_tracking_configuration, :customized_metric_specification)
+      return unless spec
+
+      dimension_lists = [spec[:dimensions]] + (spec[:metrics] || []).map { |m| m.dig(:metric_stat, :metric, :dimensions) }
+      dimension_lists.compact.each do |dimensions|
+        dimensions.each do |dim|
+          dim[:value] = to if dim[:name] == 'AutoScalingGroupName' && dim[:value] == from
+        end
       end
     end
   end

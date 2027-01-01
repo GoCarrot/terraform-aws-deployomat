@@ -1,3 +1,9 @@
+## Unreleased
+
+BUG FIXES:
+
+* A deploy points the clone's customized-metric scaling policies at the clone. Before, an `AutoScalingGroupName` dimension naming the template group was copied as is, so the live group scaled on the template's metrics. Covers simple metrics and metric math; predefined metrics and other dimensions are unchanged. Each deploy re-creates the live group's policies, so the first deploy on this version fixes existing groups.
+
 ## 0.5.5
 
 FEATURES:

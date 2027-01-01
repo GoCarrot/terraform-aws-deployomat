@@ -459,7 +459,8 @@ class DeployWorld
     return [] unless @policies
     return [scaling_policy(asg_name)] unless @policies == :customized
 
-    [customized_policy(asg_name, 'simple', simple_metric(asg_name)), customized_policy(asg_name, 'math', math_metric(asg_name))]
+    [customized_policy(asg_name, 'simple', simple_metric(asg_name)),
+     customized_policy(asg_name, 'math', math_metric(asg_name))]
   end
 
   def customized_policy(asg_name, policy_name, spec)
