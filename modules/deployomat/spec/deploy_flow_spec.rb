@@ -110,7 +110,8 @@ RSpec.describe LambdaFunctions::Handler, '.deploy' do
         metrics = cloned('math')[:target_tracking_configuration][:customized_metric_specification][:metrics]
         dims = metrics.filter_map { |metric| metric.dig(:metric_stat, :metric, :dimensions) }
         expect(dims).to eq([[{ name: 'Fleet', value: template_name }],
-                            [{ name: 'AutoScalingGroupName', value: new_asg_name }]])
+                            [{ name: 'AutoScalingGroupName', value: new_asg_name }],
+                            [{ name: 'AutoScalingGroupName', value: 'other-asg' }]])
         expect(metrics.last).to eq(id: 'per_host', expression: 'sends / hosts', return_data: true)
       end
     end

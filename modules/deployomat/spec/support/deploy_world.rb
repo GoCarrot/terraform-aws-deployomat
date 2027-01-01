@@ -454,7 +454,7 @@ class DeployWorld
   end
 
   # policies: true gives the predefined-metric policy; :customized gives two target-tracking policies
-  # on customized metrics that name the ASG, as C-3604's do: one simple, one metric math.
+  # on customized metrics that name the ASG, that name the ASG: one simple, one metric math.
   def scaling_policies(asg_name)
     return [] unless @policies
     return [scaling_policy(asg_name)] unless @policies == :customized
@@ -485,6 +485,9 @@ class DeployWorld
       { id: 'hosts', label: 'In service', return_data: false,
         metric_stat: { metric: { namespace: 'AWS/AutoScaling', metric_name: 'GroupInServiceInstances',
                                  dimensions: [asg_dimension(asg_name)] }, stat: 'Average' } },
+      { id: 'other', label: 'Other group', return_data: false,
+        metric_stat: { metric: { namespace: 'AWS/AutoScaling', metric_name: 'GroupInServiceInstances',
+                                 dimensions: [asg_dimension('other-asg')] }, stat: 'Average' } },
       { id: 'per_host', expression: 'sends / hosts', return_data: true }
     ] }
   end
